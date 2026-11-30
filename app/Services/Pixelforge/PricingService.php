@@ -5,7 +5,7 @@ namespace App\Services\Pixelforge;
 use App\Billing\Nanodollars;
 use App\Enums\GenerationQuality;
 use App\Enums\GenerationSize;
-use Arr;
+use Illuminate\Support\Arr;
 
 /**
  * Pixelforge's current rates and token-counting constants, from GET /v1/pricing.
@@ -54,16 +54,10 @@ final readonly class PricingService
         return array_map(fn (string|int|float $rate): int => Nanodollars::fromDecimal((string) $rate), $rates);
     }
 
-    /**
-     *
-     *
-     * @param GenerationQuality $quality
-     * @param GenerationSize $size
-     * @return int
-     */
     public function outputTokensFor(GenerationQuality $quality, GenerationSize $size): int
     {
         $outputTokens = Arr::get($this->outputTokens[$quality->value], $size->value);
+
         return (int) $outputTokens;
     }
 
@@ -73,7 +67,7 @@ final readonly class PricingService
     public function reasoningRangeFor(GenerationQuality $quality): array
     {
         $min = (int) Arr::get($this->reasoningTokens[$quality->value], 'min');
-        $max = (int) Arr::get($this->reasoningTokens[$quality->value],'max');
+        $max = (int) Arr::get($this->reasoningTokens[$quality->value], 'max');
 
         return [
             'min' => $min,

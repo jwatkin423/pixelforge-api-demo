@@ -2,10 +2,14 @@
 #
 # Dokploy writes the Environment tab to a .env file next to this file; every app
 # service loads it. Required there: APP_KEY, APP_URL, PIXELFORGE_API_KEY,
-# PIXELFORGE_WEBHOOK_SECRET, DB_DATABASE, DB_USERNAME, DB_PASSWORD, DB_ROOT_PASSWORD.
+# PIXELFORGE_WEBHOOK_SECRET, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD.
+#
+# Database: a MySQL database created separately in the Dokploy project. Use the values
+# from its "Internal Credentials"; DB_HOST is its internal host, reached over
+# dokploy-network, which is why every service below joins that network.
 #
 # Routing: add the domain in Dokploy's Domains tab on the "app" service, port 8080.
-# Dokploy then attaches that service to dokploy-network and adds the Traefik labels.
+# Dokploy then adds the Traefik labels.
 
 x-app: &app
     build:
@@ -19,21 +23,19 @@ x-app: &app
         APP_DEBUG: 'false'
         LOG_CHANNEL: stderr
         DB_CONNECTION: mysql
-        DB_HOST: mysql
-        DB_PORT: '3306'
-    depends_on:
-        mysql:
-            condition: service_healthy
     networks:
-        - default
+        - dokploy-network
 
 services:
     app:
         <<: *app
         environment:
             <<: *app-environment
-            # Only the web container migrates and caches config, routes and views on boot.
+            # On every deploy the web container caches config, routes, events and views before
+            # it starts serving. Migrations are NOT run automatically: after a deploy that adds
+            # one, run `php artisan migrate --force` in this container's terminal in Dokploy.
             AUTORUN_ENABLED: 'true'
+            AUTORUN_LARAVEL_MIGRATION: 'false'
         expose:
             - 8080
 
@@ -62,28 +64,6 @@ services:
             test: ['CMD', 'healthcheck-schedule']
             start_period: 10s
 
-    mysql:
-        image: mysql:8.4
-        restart: unless-stopped
-        environment:
-            MYSQL_DATABASE: ${DB_DATABASE:?Set DB_DATABASE}
-            MYSQL_USER: ${DB_USERNAME:?Set DB_USERNAME}
-            MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
-            MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD}
-        volumes:
-            - mysql-data:/var/lib/mysql
-        healthcheck:
-            test:
-                [
-                    'CMD-SHELL',
-                    'mysqladmin ping -h 127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent',
-                ]
-            interval: 5s
-            timeout: 5s
-            retries: 20
-            start_period: 20s
-        networks:
-            - default
-
-volumes:
-    mysql-data:
+networks:
+    dokploy-network:
+        external: true
