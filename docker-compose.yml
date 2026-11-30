@@ -1,68 +1,43 @@
-# Production stack for Dokploy (Compose app, compose path ./docker-compose.yml).
+# Optional: the same app as a Dokploy Compose app (compose path ./docker-compose.yml).
+# The live demo runs as a Dokploy Application built straight from the Dockerfile instead.
 #
-# Dokploy writes the Environment tab to a .env file next to this file; every app
-# service loads it. Required there: APP_KEY, APP_URL, PIXELFORGE_API_KEY,
-# PIXELFORGE_WEBHOOK_SECRET, DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD.
+# One container runs everything: Nginx + PHP-FPM, the queue worker and the scheduler
+# (S6 services defined in the Dockerfile), so there is a single "app" service.
+#
+# Dokploy writes the Environment tab to a .env file next to this file. Required there:
+# APP_KEY, APP_URL, PIXELFORGE_API_KEY, PIXELFORGE_WEBHOOK_SECRET, DB_HOST, DB_PORT,
+# DB_DATABASE, DB_USERNAME, DB_PASSWORD.
 #
 # Database: a MySQL database created separately in the Dokploy project. Use the values
 # from its "Internal Credentials"; DB_HOST is its internal host, reached over
-# dokploy-network, which is why every service below joins that network.
+# dokploy-network.
 #
 # Routing: add the domain in Dokploy's Domains tab on the "app" service, port 8080.
-# Dokploy then adds the Traefik labels.
-
-x-app: &app
-    build:
-        context: .
-        target: production
-    image: pixelforge-app:latest
-    restart: unless-stopped
-    env_file: .env
-    environment: &app-environment
-        APP_ENV: production
-        APP_DEBUG: 'false'
-        LOG_CHANNEL: stderr
-        DB_CONNECTION: mysql
-    networks:
-        - dokploy-network
 
 services:
     app:
-        <<: *app
+        build:
+            context: .
+            target: production
+        image: pixelforge-app:latest
+        restart: unless-stopped
+        env_file: .env
         environment:
-            <<: *app-environment
-            # On every deploy the web container caches config, routes, events and views before
+            APP_ENV: production
+            APP_DEBUG: 'false'
+            LOG_CHANNEL: stderr
+            DB_CONNECTION: mysql
+            # On every deploy the container caches config, routes, events and views before
             # it starts serving. Migrations are NOT run automatically: after a deploy that adds
             # one, run `php artisan migrate --force` in this container's terminal in Dokploy.
             AUTORUN_ENABLED: 'true'
             AUTORUN_LARAVEL_MIGRATION: 'false'
+        # Give the queue worker time to finish its current job when the container stops.
+        stop_grace_period: 90s
         expose:
             - 8080
-
-    queue:
-        <<: *app
-        command:
-            [
-                'php',
-                'artisan',
-                'queue:work',
-                '--tries=1',
-                '--timeout=60',
-                '--sleep=3',
-            ]
-        stop_signal: SIGTERM
-        stop_grace_period: 90s
-        healthcheck:
-            test: ['CMD', 'healthcheck-queue']
-            start_period: 10s
-
-    scheduler:
-        <<: *app
-        command: ['php', 'artisan', 'schedule:work']
-        stop_signal: SIGTERM
-        healthcheck:
-            test: ['CMD', 'healthcheck-schedule']
-            start_period: 10s
+        networks:
+            - dokploy-network
 
 networks:
     dokploy-network:
