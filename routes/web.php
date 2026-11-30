@@ -13,16 +13,16 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('generate', [GenerationController::class, 'create'])->name('generations.create');
     Route::post('generations', [GenerationController::class, 'store'])
-        ->middleware('throttle:20,1')
+        ->middleware('throttle:generations')
         ->name('generations.store');
     Route::get('generations', [GenerationController::class, 'index'])->name('generations.index');
     Route::post('generations/estimate', EstimateGenerationCostController::class)
-        ->middleware('throttle:120,1')
+        ->middleware('throttle:generation-estimates')
         ->name('generations.estimate');
 
     Route::get('credits', [CreditController::class, 'index'])->name('credits.index');
     Route::post('credits', [CreditController::class, 'store'])
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:credit-purchases')
         ->name('credits.store');
 
     Route::get('admin/usage', UsageReportController::class)
