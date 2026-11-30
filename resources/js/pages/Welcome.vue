@@ -52,6 +52,7 @@ import { register } from '@/routes';
                     <p class="mb-2 text-[#706f6c] dark:text-[#A1A09A]">
                         Login/Signup to to start creating
                     </p>
+                </div>
             </main>
         </div>
         <div class="hidden h-14.5 lg:block"></div>
